@@ -14,9 +14,13 @@ import { localToUtc, toIsoUtc, toLocal, withinLocalHours } from '../core/time.ts
 import { scorersView, standingsView, type ViewContext } from '../content/views.ts';
 import { matchdays, type Matchday } from '../stats/matchday.ts';
 import { leagueMatches, seasonTables } from '../stats/season.ts';
-import { teamProfile } from '../stats/team.ts';
+import { pickSpotlight, spotlightCandidates, tablePositions, type SpotlightReason } from '../stats/spotlight.ts';
 
-export type Subject = { matchId: number } | { stageId: number; round: number } | { stageId: number; round: number; teamId: number } | Record<string, never>;
+export type Subject =
+  | { matchId: number }
+  | { stageId: number; round: number }
+  | { stageId: number; round: number; teamId: number; motivo?: SpotlightReason }
+  | Record<string, never>;
 
 export interface Candidate {
   kind: PostKind;
@@ -53,6 +57,8 @@ export interface PlannerInput {
   >;
   /** Huella del último contenido publicado por serie ("tabla:serie-a:2026" → huella). */
   snapshots: Map<string, string>;
+  /** Equipos de las últimas radiografías, la más reciente primero (para no repetir). */
+  recentSpotlights?: number[];
 }
 
 const HOUR = 3_600_000;
@@ -119,15 +125,15 @@ export function planCandidates(input: PlannerInput): Candidate[] {
       }
     }
     if (kinds.has('equipo')) {
-      const teamId = featuredTeam(ctx);
-      if (teamId !== undefined) {
+      const pick = pickSpotlight(spotlightCandidates(ctx.data, ctx.rules, latestDone), input.recentSpotlights ?? [], tablePositions(ctx.data, ctx.rules));
+      if (pick) {
         out.push({
           ...base('equipo'),
           scheduledFor: nextLocalTime(now, delays.equipoHora, ctx.timeZone),
           dedupeKey: `equipo:${code}:${latestDone.stageId}:${latestDone.round}`,
-          subject: { ...subject, teamId },
+          subject: { ...subject, teamId: pick.teamId, motivo: pick.reason },
           expiresAt,
-          reason: `Racha destacada de ${ctx.data.teams.get(teamId)?.shortName ?? teamId}`,
+          reason: `Radiografía de ${ctx.data.teams.get(pick.teamId)?.shortName ?? pick.teamId}: ${pick.reason.kind}`,
         });
       }
     }
@@ -251,21 +257,6 @@ export function previewSlots(
     last = at;
   }
   return slots;
-}
-
-/** Equipo con la racha vigente más llamativa (o ninguno si no hay rachas notables). */
-export function featuredTeam(ctx: ViewContext): number | undefined {
-  const league = leagueMatches(ctx.data);
-  const positions = new Map<number, number>();
-  for (const t of seasonTables(ctx.data, ctx.rules).current) for (const r of t.rows) positions.set(r.teamId, r.position);
-  let best: { teamId: number; score: number } | undefined;
-  for (const teamId of positions.keys()) {
-    const s = teamProfile(teamId, league).streaks;
-    const score = Math.max(s.wins >= 3 ? s.wins * 3 : 0, s.unbeaten >= 5 ? s.unbeaten * 2 : 0, s.losses >= 3 ? s.losses * 2 : 0, s.winless >= 5 ? s.winless : 0);
-    if (score === 0) continue;
-    if (!best || score > best.score || (score === best.score && (positions.get(teamId) ?? 99) < (positions.get(best.teamId) ?? 99))) best = { teamId, score };
-  }
-  return best?.teamId;
 }
 
 export function findMatchday(days: Matchday[], stageId: number, round: number): Matchday | undefined {

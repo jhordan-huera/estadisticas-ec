@@ -12,6 +12,7 @@ import { summarizeMatchday, type Matchday, type MatchdaySummary } from '../stats
 import { computeScorers, topScorers, type ScorerRow } from '../stats/scorers.ts';
 import { leagueMatches, seasonTables, tableMovement } from '../stats/season.ts';
 import type { StandingRow } from '../stats/standings.ts';
+import type { SpotlightReason } from '../stats/spotlight.ts';
 import { teamEventStats, teamProfile, type TeamEventStats, type TeamProfile } from '../stats/team.ts';
 import type { SeasonData, StatLineup, StatLineupPlayer, StatMatch } from '../stats/types.ts';
 import { lineupRows } from '../stats/lineup-layout.ts';
@@ -261,9 +262,45 @@ export interface TeamStatsView {
   profile: TeamProfile;
   position?: { rank: number; table: string; points: number };
   last5: { outcome: 'W' | 'D' | 'L'; opponent: TeamVisual; home: boolean; goalsFor: number; goalsAgainst: number }[];
+  /** Por qué se eligió este equipo para la radiografía de la fecha. */
+  reason?: SpotlightReason;
+  /** Rival involucrado en el motivo (racha cortada, goleada). */
+  reasonOpponent?: TeamVisual;
 }
 
-export function teamStatsView(ctx: ViewContext, teamId: number): TeamStatsView {
+/** Motivo en pocas palabras, para el antetítulo de la imagen. */
+export function spotlightLabel(reason: SpotlightReason, opponent?: string): string {
+  const n = reason.value;
+  const label = ((): string => {
+    switch (reason.kind) {
+      case 'racha-victorias':
+        return `${n} victorias al hilo`;
+      case 'invicto':
+        return `${n} partidos sin perder`;
+      case 'racha-derrotas':
+        return `${n} derrotas seguidas`;
+      case 'sin-ganar':
+        return `${n} partidos sin ganar`;
+      case 'valla-invicta':
+        return `${n} partidos sin recibir goles`;
+      case 'goleando':
+        return `Marcó en sus últimos ${n} partidos`;
+      case 'subida':
+        return `Subió ${n} puestos en la fecha`;
+      case 'caida':
+        return `Cayó ${n} puestos en la fecha`;
+      case 'corto-racha':
+        return reason.brokenStreak === 'invicto' ? `Le cortó el invicto a ${opponent ?? 'su rival'}` : `Le cortó la racha a ${opponent ?? 'su rival'}`;
+      case 'nuevo-lider':
+        return reason.table ? `Nuevo líder · ${reason.table}` : 'Nuevo líder';
+      case 'goleada':
+        return `Goleó ${reason.score ?? ''} a ${opponent ?? 'su rival'}`;
+    }
+  })();
+  return reason.record ? `${label} · récord del año` : label;
+}
+
+export function teamStatsView(ctx: ViewContext, teamId: number, reason?: SpotlightReason): TeamStatsView {
   const profile = teamProfile(teamId, leagueMatches(ctx.data), { pointsWin: ctx.rules.puntosVictoria, pointsDraw: ctx.rules.puntosEmpate });
   const tables = seasonTables(ctx.data, ctx.rules).current;
   let position: TeamStatsView['position'];
@@ -274,10 +311,12 @@ export function teamStatsView(ctx: ViewContext, teamId: number): TeamStatsView {
   return {
     kind: 'equipo',
     competition: competitionLabel(ctx),
-    kicker: 'Números de la temporada',
+    kicker: reason ? spotlightLabel(reason, reason.opponentId !== undefined ? ctx.visuals.get(reason.opponentId)?.shortName : undefined) : 'Números de la temporada',
     team: ctx.visuals.get(teamId)!,
     profile,
     position,
+    reason,
+    reasonOpponent: reason?.opponentId !== undefined ? ctx.visuals.get(reason.opponentId) : undefined,
     last5: profile.last5.map((e) => ({ outcome: e.outcome, opponent: ctx.visuals.get(e.opponentId)!, home: e.home, goalsFor: e.goalsFor, goalsAgainst: e.goalsAgainst })),
   };
 }

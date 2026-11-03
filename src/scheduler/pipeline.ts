@@ -76,7 +76,8 @@ export function planPosts(app: AppContext, now: Date, season = app.config.file.t
   const results: PlanSummary[] = [];
   for (const [code, kinds] of Object.entries(app.config.file.publicacion.competiciones)) {
     try {
-      const candidates = planCandidates({ ctx: contexts.get(code, season), now, kinds: new Set(kinds), config: app.config.file.publicacion, snapshots });
+      const recentSpotlights = queue.recentSubjects('equipo', code).flatMap((s) => ('teamId' in s ? [s.teamId] : []));
+      const candidates = planCandidates({ ctx: contexts.get(code, season), now, kinds: new Set(kinds), config: app.config.file.publicacion, snapshots, recentSpotlights });
       let inserted = 0;
       let superseded = 0;
       for (const c of candidates) {
@@ -209,7 +210,7 @@ export function buildView(ctx: ViewContext, kind: PostKind, subject: Subject): A
       return scorersView(ctx);
     case 'equipo':
       if (!('teamId' in subject)) throw new Error('La publicación no indica el equipo');
-      return teamStatsView(ctx, subject.teamId);
+      return teamStatsView(ctx, subject.teamId, subject.motivo);
   }
 }
 

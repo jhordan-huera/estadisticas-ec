@@ -107,7 +107,7 @@ describe('planificador', () => {
     assert.equal(cs.find((c) => c.dedupeKey === 'duelo:prueba:3')?.expiresAt, '2026-03-14T20:00:00Z');
   });
 
-  it('elige para la radiografía al equipo con la racha más notable', () => {
+  it('elige para la radiografía al equipo con la mejor historia de la fecha y guarda el motivo', () => {
     const data = season([
       match(A, B, [1, 0], '2026-03-01T20:00:00Z', { round: 1 }),
       match(C, D, [0, 0], '2026-03-01T20:00:00Z', { round: 1 }),
@@ -117,7 +117,8 @@ describe('planificador', () => {
       match(B, C, [1, 1], '2026-03-07T20:00:00Z', { round: 3 }),
     ]);
     const cs = plan('2026-03-08T12:00:00Z', { data, kinds: ['equipo'] });
-    assert.deepEqual(cs[0]?.subject, { stageId: 1, round: 3, teamId: A.id });
+    // A ganó sus 3 partidos y cerró la fecha con un 3-0: la goleada es su mejor motivo.
+    assert.deepEqual(cs[0]?.subject, { stageId: 1, round: 3, teamId: A.id, motivo: { kind: 'goleada', value: 3, opponentId: D.id, score: '3-0' } });
   });
 
   it('con fecha de arranque no publica partidos anteriores aunque estén dentro de la ventana', () => {

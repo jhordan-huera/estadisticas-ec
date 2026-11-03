@@ -8,7 +8,9 @@ import { matchFacts } from '../stats/match-facts.ts';
 import { lastCompletedMatchday, matchdays, summarizeMatchday } from '../stats/matchday.ts';
 import { computeScorers, topScorers } from '../stats/scorers.ts';
 import { leagueMatches, seasonTables, tableMovement } from '../stats/season.ts';
+import { spotlightCandidates, spotlightHistory } from '../stats/spotlight.ts';
 import { teamProfile } from '../stats/team.ts';
+import { spotlightLabel } from '../content/views.ts';
 import type { SeasonData, StatMatch } from '../stats/types.ts';
 import { recordVerification, tableRulesFor, verifyAgainstProvider } from '../stats/verify.ts';
 import { flagInt, flagString, type ParsedArgs } from './args.ts';
@@ -81,6 +83,24 @@ export const statsCommands = {
     out(`  Últimos 5: ${p.last5.map((e) => `${e.outcome} ${e.goalsFor}-${e.goalsAgainst} ${e.home ? 'vs' : 'en'} ${data.teams.get(e.opponentId)!.abbr}`).join(' · ')}`);
     out(`  Rachas vigentes: ${JSON.stringify(p.streaks)}`);
     if (p.biggestWin) out(`  Mayor victoria: ${p.biggestWin.goalsFor}-${p.biggestWin.goalsAgainst} ante ${data.teams.get(p.biggestWin.opponentId)!.shortName}`);
+    return 0;
+  },
+
+  /** Qué equipo habría salido en la radiografía de cada fecha completa, y por qué. */
+  radiografias: (app: AppContext, args: ParsedArgs) => {
+    const data = season(app, args);
+    const rules = tableRulesFor(app.config, data.competitionCode);
+    const name = (id: number | undefined) => (id === undefined ? undefined : data.teams.get(id)?.shortName);
+    const history = spotlightHistory(data, rules);
+    for (const { day, pick } of history.slice(-(flagInt(args, 'fechas') ?? history.length))) {
+      const what = pick ? `${name(pick.teamId)} — ${spotlightLabel(pick.reason, name(pick.reason.opponentId))} (${pick.score.toFixed(1)} pts)` : 'sin radiografía (ningún motivo notable)';
+      out(`${day.stageName} · ${day.label}: ${what}`);
+      if (args.flags.detalle !== undefined && pick) {
+        const cut = { ...data, matches: data.matches.filter((m) => m.kickoffUtc <= day.lastKickoff) };
+        const top = spotlightCandidates(cut, rules, day).sort((a, b) => b.score - a.score).slice(0, 5);
+        for (const c of top) out(`    ${c.score.toFixed(1).padStart(5)}  ${name(c.teamId)}: ${spotlightLabel(c.reason, name(c.reason.opponentId))}`);
+      }
+    }
     return 0;
   },
 

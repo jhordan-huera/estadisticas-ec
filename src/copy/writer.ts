@@ -232,7 +232,7 @@ function team(view: TeamStatsView, seed: string) {
   const p = view.profile;
   const rec = (s: typeof p.total) => `${s.won}G ${s.drawn}E ${s.lost}P`;
   const lines = [
-    pickAndFill(TEAM_HEADLINES, seed, { equipo: view.team.name }),
+    view.reason ? spotlightSentence(view) : pickAndFill(TEAM_HEADLINES, seed, { equipo: view.team.name }),
     view.position ? `${view.position.rank}º en ${view.position.table} con ${view.position.points} puntos.` : '',
     '',
     `• Total: ${rec(p.total)} · ${p.total.goalsFor} goles a favor, ${p.total.goalsAgainst} en contra`,
@@ -248,6 +248,43 @@ function team(view: TeamStatsView, seed: string) {
     situation: 'equipo',
     alt: `Estadísticas de ${view.team.name}: ${rec(p.total)}, ${p.total.goalsFor} goles a favor y ${p.total.goalsAgainst} en contra, ${p.total.cleanSheets} vallas invictas.`,
   };
+}
+
+/** El motivo de la radiografía contado en una frase ("Macará suma 6 victorias seguidas."). */
+function spotlightSentence(view: TeamStatsView): string {
+  const r = view.reason!;
+  const equipo = view.team.name;
+  const rival = view.reasonOpponent?.name ?? 'su rival';
+  const n = r.value;
+  const sentence = ((): string => {
+    switch (r.kind) {
+      case 'racha-victorias':
+        return `${equipo} suma ${n} victorias seguidas.`;
+      case 'invicto':
+        return `${equipo} lleva ${n} partidos sin perder.`;
+      case 'racha-derrotas':
+        return `${equipo} encadena ${n} derrotas seguidas.`;
+      case 'sin-ganar':
+        return `${equipo} no gana hace ${n} partidos.`;
+      case 'valla-invicta':
+        return `${equipo} no recibe goles hace ${n} partidos.`;
+      case 'goleando':
+        return `${equipo} marcó en cada uno de sus últimos ${n} partidos.`;
+      case 'subida':
+        return `${equipo} subió ${n} puestos en la fecha.`;
+      case 'caida':
+        return `${equipo} cayó ${n} puestos en la fecha.`;
+      case 'corto-racha':
+        return r.brokenStreak === 'invicto'
+          ? `${equipo} le cortó a ${rival} un invicto de ${n} partidos${r.score ? ` (${r.score})` : ''}.`
+          : `${equipo} le cortó a ${rival} una racha de ${n} victorias seguidas${r.score ? ` (${r.score})` : ''}.`;
+      case 'nuevo-lider':
+        return `${equipo} es el nuevo líder${r.table ? ` del ${r.table}` : ''}.`;
+      case 'goleada':
+        return `${equipo} goleó ${r.score ?? ''} a ${rival}.`;
+    }
+  })();
+  return r.record ? `${sentence} Ningún otro equipo tuvo una racha así en la temporada.` : sentence;
 }
 
 function h2h(view: HeadToHeadView, seed: string) {

@@ -4,7 +4,7 @@
 import type { PostKind } from '../core/config.ts';
 import { toLocal } from '../core/time.ts';
 import { many, nowIso, one, run, transaction, type Db } from '../db/connection.ts';
-import type { Candidate } from './planner.ts';
+import type { Candidate, Subject } from './planner.ts';
 
 export type PostStatus = 'pending' | 'rendered' | 'published' | 'failed' | 'skipped' | 'expired';
 
@@ -180,6 +180,16 @@ export class PostQueue {
 
   skip(id: number, note: string): void {
     run(this.#db, `UPDATE posts SET status = 'skipped', note = :note, updated_at = :now WHERE id = :id`, { id, note, now: nowIso() });
+  }
+
+  /** Temas de las últimas publicaciones de un tipo (encoladas o publicadas), la más reciente primero. */
+  recentSubjects(kind: PostKind, competitionCode: string, limit = 10): Subject[] {
+    return many<{ subject: string }>(
+      this.#db,
+      `SELECT subject FROM posts WHERE kind = :kind AND competition_code = :code AND status IN ('pending', 'rendered', 'published')
+       ORDER BY id DESC LIMIT :limit`,
+      { kind, code: competitionCode, limit },
+    ).map((r) => JSON.parse(r.subject) as Subject);
   }
 
   snapshots(): Map<string, string> {

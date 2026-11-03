@@ -29,6 +29,7 @@ Estadísticas (opcional: --competicion serie-a --temporada AAAA):
   tabla       [--general]        Tabla vigente (grupos o general)
   goleadores  [--top 10]         Tabla de goleadores
   equipo      --equipo LDU       Perfil del equipo: local/visita, rachas, vallas invictas
+  radiografias [--fechas 10] [--detalle]  Equipo elegido para la radiografía de cada fecha y por qué
   duelo       --local LDU --visita IDV   Historial de la temporada entre dos equipos
   resumen     [--fase 2 --numero 5]      Resumen de una fecha (por defecto la última completa)
   verificar                      Contrasta nuestra tabla con la del proveedor

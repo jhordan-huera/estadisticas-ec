@@ -19,6 +19,7 @@ import { writeCaption, type CopyContext } from '../copy/writer.ts';
 import type { ViewContext } from '../content/views.ts';
 import { formats, type Format } from '../design/tokens.ts';
 import { brandFrom, slidesFor } from '../render/index.ts';
+import { spotlightHistory } from '../stats/spotlight.ts';
 import { buildSite } from '../site/build.ts';
 import { loadLogos, Renderer } from '../render/renderer.ts';
 import { loadSeason } from '../stats/load.ts';
@@ -58,8 +59,11 @@ async function sampleViews(app: AppContext, args: ParsedArgs): Promise<{ ctx: Vi
   // Resultado de muestra: el partido con más "historia" de la última fecha completa.
   const featured = [...done.matches].filter((m) => m.status === 'finished').sort((a, b) => (b.homeScore! + b.awayScore!) - (a.homeScore! + a.awayScore!))[0]!;
   const preview = next.core.find((m) => m.status === 'scheduled') ?? next.matches[0]!;
-  const teamAbbr = flagString(args, 'equipo') ?? 'LDU';
-  const team = [...ctx.data.teams.values()].find((t) => t.abbr === teamAbbr) ?? ctx.data.teams.get(featured.homeTeamId)!;
+  // Radiografía de muestra: la que eligió el sistema en la última fecha, o el equipo pedido.
+  const teamAbbr = flagString(args, 'equipo');
+  const spotlight = spotlightHistory(ctx.data, ctx.rules).at(-1)?.pick;
+  const team = (teamAbbr && [...ctx.data.teams.values()].find((t) => t.abbr === teamAbbr)) || ctx.data.teams.get(spotlight?.teamId ?? featured.homeTeamId)!;
+  const spotlightReason = spotlight && spotlight.teamId === team.id ? spotlight.reason : undefined;
   // Alineaciones de muestra: las guardadas o, si no hay, las del partido de ejemplo ya jugado.
   let lineupMatch = ctx.data.matches.find((m) => (ctx.data.lineups.get(m.id)?.length ?? 0) === 2);
   if (!lineupMatch) {
@@ -75,7 +79,7 @@ async function sampleViews(app: AppContext, args: ParsedArgs): Promise<{ ctx: Vi
     { name: '3-resumen', view: summaryView(ctx, done) },
     { name: '4-tabla', view: standingsView(ctx, done) },
     { name: '5-goleadores', view: scorersView(ctx) },
-    { name: '6-equipo', view: teamStatsView(ctx, team.id) },
+    { name: '6-equipo', view: teamStatsView(ctx, team.id, spotlightReason) },
     { name: '7-duelo', view: headToHeadView(ctx, preview, next) },
     ...(lineupMatch ? [{ name: '8-alineaciones', view: lineupsView(ctx, lineupMatch, lineupDay) as AnyView }] : []),
   ] };
