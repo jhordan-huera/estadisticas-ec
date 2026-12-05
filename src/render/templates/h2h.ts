@@ -4,13 +4,14 @@
 //   3/3 Duelos del año: historial entre ambos con goleadores (se omite si no hay).
 
 import type { HeadToHeadView, PreviewSide } from '../../content/views.ts';
+import { boardCell } from '../../design/components/board.ts';
 import { frame, type BrandInfo } from '../../design/components/brand.ts';
 import { matchRow } from '../../design/components/match.ts';
 import { bigStat, card, chip, compareRow, formDots } from '../../design/components/stats.ts';
 import { teamMark } from '../../design/components/team.ts';
 import { h, line, type VNode } from '../../design/h.ts';
 import { fitSize } from '../../design/text-fit.ts';
-import { fonts, palette, type, type Format } from '../../design/tokens.ts';
+import { fonts, palette, surface, type, type Format } from '../../design/tokens.ts';
 import { capitalize, contentWidth, isCompact, sectionLabel } from './common.ts';
 
 export function previewSlides(view: HeadToHeadView, format: Format, brand: BrandInfo): VNode[] {
@@ -47,10 +48,12 @@ function cover(view: HeadToHeadView, format: Format, brand: BrandInfo, total: nu
       s.rankLabel ? h('div', { gap: 8 }, chip(s.rankLabel, 'muted', type.micro), s.points !== undefined ? chip(`${s.points} pts`, 'outline', type.micro) : null) : null,
     );
 
+  // Día y hora en el recuadro del tablero ("DOM 6" / "14H00").
+  const [weekday = '', dayNumber = ''] = view.dateLabel.split(' ');
   const center = h(
     'div',
-    { width: 200, flexDirection: 'column', alignItems: 'center', gap: 6 },
-    h('div', { fontFamily: fonts.display, fontWeight: 800, fontSize: compact ? 64 : 80, color: palette.accent, lineHeight: 1 }, view.time),
+    { width: 200, flexDirection: 'column', alignItems: 'center', gap: 10 },
+    boardCell({ label: `${weekday.slice(0, 3)} ${dayNumber}`.toUpperCase(), value: view.time.replace(':', 'H'), tone: 'time' }, 200, compact ? 120 : 150),
     line(capitalize(view.dateLabel), { fontFamily: fonts.display, fontWeight: 600, fontSize: type.small, color: palette.muted }),
   );
 
@@ -112,7 +115,7 @@ function comparison(view: HeadToHeadView, format: Format, brand: BrandInfo, tota
 
   const header = h(
     'div',
-    { justifyContent: 'space-between', alignItems: 'center', width, marginBottom: compact ? 10 : 18 },
+    { justifyContent: 'space-between', alignItems: 'center', width, height: 76, padding: '0 20px 0 12px', marginBottom: compact ? 10 : 16, backgroundColor: surface.bar },
     h('div', { alignItems: 'center', gap: 14 }, teamMark(view.home, 56), line(view.home.shortName, { fontFamily: fonts.display, fontWeight: 800, fontSize: 34, color: palette.paper })),
     h('div', { fontFamily: fonts.display, fontWeight: 800, fontSize: 28, color: palette.faint }, 'VS'),
     h('div', { alignItems: 'center', gap: 14 }, line(view.away.shortName, { fontFamily: fonts.display, fontWeight: 800, fontSize: 34, color: palette.paper }), teamMark(view.away, 56)),
@@ -130,10 +133,11 @@ function comparison(view: HeadToHeadView, format: Format, brand: BrandInfo, tota
 
   const body = [
     header,
+    // Las comparativas van en un panel oscuro para que el público del fondo no se cuele.
     h(
       'div',
-      { flexDirection: 'column', flexGrow: 1, justifyContent: 'space-between', paddingBottom: compact ? 16 : 28 },
-      rows.map((r) => compareRow({ ...r, width, numberSize: compact ? 34 : 40 })),
+      { flexDirection: 'column', flexGrow: 1, justifyContent: 'space-between', padding: compact ? '14px 20px' : '22px 24px', marginBottom: 16, backgroundColor: surface.bar },
+      rows.map((r) => compareRow({ ...r, width: width - (compact ? 40 : 48), numberSize: compact ? 34 : 40 })),
     ),
     h('div', { gap: 16, width, flexShrink: 0 }, scorer(view.homeSide, 'flex-start'), scorer(view.awaySide, 'flex-end')),
   ];

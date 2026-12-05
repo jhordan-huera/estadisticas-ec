@@ -1,6 +1,7 @@
 // 2. Resultado de un partido: marcador, goleadores con minuto y expulsiones.
 
 import type { ResultView } from '../../content/views.ts';
+import { boardCell } from '../../design/components/board.ts';
 import { frame, type BrandInfo } from '../../design/components/brand.ts';
 import { card, chip } from '../../design/components/stats.ts';
 import { teamMark, type TeamVisual } from '../../design/components/team.ts';
@@ -31,13 +32,8 @@ export function resultTemplate(view: ResultView, format: Format, brand: BrandInf
       standing ? line(`${standing.rank}º · ${standing.points} pts`, { fontFamily: fonts.display, fontWeight: 600, fontSize: type.small, color: palette.muted, letterSpacing: 1 }) : null,
     );
 
-  const score = h(
-    'div',
-    { width: 300, justifyContent: 'center', alignItems: 'center', fontFamily: fonts.display, fontWeight: 800, fontSize: compact ? 136 : 190, lineHeight: 1, color: palette.paper, gap: 18 },
-    h('div', {}, String(view.homeScore)),
-    h('div', { color: palette.faint, fontSize: compact ? 90 : 110 }, '-'),
-    h('div', {}, String(view.awayScore)),
-  );
+  // El marcador en el recuadro del tablero, como en la tele.
+  const score = boardCell({ label: 'FINAL', value: `${view.homeScore} - ${view.awayScore}`, tone: 'final' }, 300, compact ? 176 : 236);
 
   const homeScorers = view.facts.scorers.filter((s) => s.teamId === view.home.id);
   const awayScorers = view.facts.scorers.filter((s) => s.teamId === view.away.id);
@@ -58,7 +54,7 @@ export function resultTemplate(view: ResultView, format: Format, brand: BrandInf
   const hasEvents = view.facts.scorers.length + view.facts.redCards.length > 0;
 
   const body = [
-    h('div', { gap: 12 }, chip('Final', 'accent'), view.tags.map((t) => chip(t, t.includes('expuls') ? 'loss' : 'muted'))),
+    h('div', { gap: 12, height: 44 }, view.tags.map((t) => chip(t, t.includes('expuls') ? 'loss' : 'muted'))),
     h('div', { flexGrow: 1 }),
     h('div', { alignItems: 'center', justifyContent: 'space-between', width }, teamColumn(view.home, view.homeStanding), score, teamColumn(view.away, view.awayStanding)),
     hasEvents || !view.facts.detailComplete

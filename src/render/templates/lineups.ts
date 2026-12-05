@@ -9,12 +9,12 @@ import { teamMark } from '../../design/components/team.ts';
 import { luminance, withAlpha } from '../../design/color.ts';
 import { h, img, line, type VNode } from '../../design/h.ts';
 import { estimateWidth, fitSize } from '../../design/text-fit.ts';
-import { fonts, palette, type, type Format } from '../../design/tokens.ts';
+import { fonts, palette, surface, type, type Format } from '../../design/tokens.ts';
 import { bodyHeight, capitalize, contentWidth, isCompact } from './common.ts';
 
-const GRASS = '#d6ecdc';
-const GRASS_STRIPE = '#cde6d4';
-const CHALK = 'rgba(255, 255, 255, 0.95)';
+const GRASS = '#0f4c3c';
+const GRASS_STRIPE = '#0d4335';
+const CHALK = 'rgba(255, 255, 255, 0.6)';
 const KICKER_SPACING = 3;
 
 export function lineupSlides(view: LineupsView, format: Format, brand: BrandInfo): VNode[] {
@@ -60,7 +60,7 @@ function strip(side: LineupSide, rival: LineupSide, width: number, height: numbe
   const mark = height - 8;
   return h(
     'div',
-    { width, height, alignItems: 'center', justifyContent: 'space-between', padding: '0 4px', flexShrink: 0 },
+    { width, height, alignItems: 'center', justifyContent: 'space-between', padding: '0 20px 0 8px', flexShrink: 0, backgroundColor: surface.bar },
     h(
       'div',
       { alignItems: 'center', gap: 16 },
@@ -132,7 +132,7 @@ function placePlayers(side: LineupSide, W: number, H: number, baseSize: number):
             maxWidth: slot,
             padding: `2px ${LABEL_PADDING / 2}px`,
             borderRadius: 7,
-            backgroundColor: withAlpha('#ffffff', 0.94),
+            backgroundColor: surface.strip,
             fontFamily: fonts.display,
             fontWeight: 700,
             fontSize: nameSize,
@@ -203,13 +203,13 @@ function bench(side: LineupSide, width: number, height: number, compact: boolean
   // Espacios duros dentro de cada nombre para que "De La Cruz" no se parta entre dos líneas.
   const names = side.bench.map((p) => (p.jersey ? `${p.jersey} ${p.name}` : p.name).replaceAll(' ', '\u00a0')).join(' · ');
   const labelSize = type.micro;
-  const room = height - labelSize - 8;
+  const room = height - labelSize - 28;
   let size = compact ? 20 : 24;
   while (size > 14 && Math.ceil(estimateWidth(names, size, 'text') / (width * 0.95)) * size * 1.3 > room) size--;
   return h(
     'div',
-    { width, height, flexDirection: 'column', gap: 6, flexShrink: 0, overflow: 'hidden' },
+    { width, height, flexDirection: 'column', gap: 6, flexShrink: 0, overflow: 'hidden', padding: '10px 16px', backgroundColor: surface.bar },
     line('SUPLENTES', { fontFamily: fonts.display, fontWeight: 600, fontSize: labelSize, letterSpacing: 2, color: palette.accent }),
-    h('div', { width, fontSize: size, lineHeight: 1.3, color: palette.paper }, names),
+    h('div', { width: width - 32, fontSize: size, lineHeight: 1.3, color: palette.paper }, names),
   );
 }

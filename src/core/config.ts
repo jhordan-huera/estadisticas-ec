@@ -3,6 +3,7 @@
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { accents, isAccentName } from '../design/tokens.ts';
 import { ConfigError } from './errors.ts';
 import { registerSecret, type LogLevel } from './logger.ts';
 
@@ -51,7 +52,8 @@ export interface NetworkProfile {
 }
 
 export interface FileConfig {
-  marca: { nombre: string; usuario: string; pie: string; usarLogos?: boolean };
+  /** acento: color de los recuadros del tablero ("azul" por defecto, o "lima"). */
+  marca: { nombre: string; usuario: string; pie: string; usarLogos?: boolean; acento?: string };
   temporada: number;
   zonaHoraria: string;
   competiciones: Record<string, CompetitionConfig>;
@@ -148,6 +150,11 @@ export function loadConfig(rootDir = process.cwd(), env: NodeJS.ProcessEnv = pro
   validateFileConfig(file);
   // Permite probar con logos sin cambiar la configuración versionada.
   if (env.MARCADOR_USAR_LOGOS !== undefined) file.marca.usarLogos = env.MARCADOR_USAR_LOGOS.trim().toLowerCase() === 'true';
+  // Igual con el color de acento (MARCADOR_ACENTO=lima).
+  if (env.MARCADOR_ACENTO?.trim()) file.marca.acento = env.MARCADOR_ACENTO.trim().toLowerCase();
+  if (file.marca.acento !== undefined && !isAccentName(file.marca.acento)) {
+    throw new ConfigError(`"marca.acento" debe ser uno de: ${Object.keys(accents).join(', ')}`);
+  }
   const teamsRaw = readJson<Record<string, TeamOverride | string>>(resolve(rootDir, 'config/equipos.json'));
   const teams: Record<string, TeamOverride> = {};
   for (const [key, value] of Object.entries(teamsRaw)) {

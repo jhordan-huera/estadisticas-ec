@@ -95,7 +95,7 @@ export const renderCommands = {
   },
 
   muestras: async (app: AppContext, args: ParsedArgs) => {
-    const dir = resolve(app.config.env.outDir, args.flags.logos ? 'muestras-con-logos' : 'muestras');
+    const dir = resolve(app.config.rootDir, flagString(args, 'salida') ?? join(app.config.env.outDir, args.flags.logos ? 'muestras-con-logos' : 'muestras'));
     mkdirSync(dir, { recursive: true });
     const renderer = rendererFor(app);
     const brand = brandFrom(app.config);

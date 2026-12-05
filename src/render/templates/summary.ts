@@ -1,71 +1,66 @@
-// 3. Resumen de la fecha: todos los resultados, mayor goleada y partido con más goles.
+// 3. Resumen de la fecha en forma de tablero: todos los resultados y, abajo, las cifras de la fecha.
 
 import type { SummaryView } from '../../content/views.ts';
+import { boardNameSize, boardRow, boardTitle, type BoardCell } from '../../design/components/board.ts';
 import { frame, type BrandInfo } from '../../design/components/brand.ts';
-import { matchRow } from '../../design/components/match.ts';
-import { bigStat, card } from '../../design/components/stats.ts';
-import type { TeamVisual } from '../../design/components/team.ts';
 import { h, line, type VNode } from '../../design/h.ts';
-import { fonts, palette, type, type Format } from '../../design/tokens.ts';
-import type { StatMatch } from '../../stats/types.ts';
-import { bodyHeight, contentWidth, isCompact, sectionLabel } from './common.ts';
+import { fonts, palette, surface, type Format } from '../../design/tokens.ts';
+import { bodyHeight, contentWidth, isCompact } from './common.ts';
 
 export function summaryTemplate(view: SummaryView, format: Format, brand: BrandInfo): VNode {
   const width = contentWidth(format);
   const compact = isCompact(format);
   const s = view.summary;
-  const highlightHeight = compact ? 120 : 150;
-  const totalsHeight = compact ? 0 : 96;
-  const gap = 8;
+  const stripHeight = compact ? 96 : 120;
+  const stripGap = compact ? 16 : 24;
+  const gap = compact ? 8 : 14;
   const n = Math.max(1, view.results.length);
-  const rowHeight = Math.max(52, Math.min(80, Math.floor((bodyHeight(format) - highlightHeight - totalsHeight - 40 - (n - 1) * gap) / n)));
+  const rowOuter = Math.min(compact ? 88 : 116, Math.floor((bodyHeight(format) - stripHeight - stripGap - (n - 1) * gap) / n));
+  const barHeight = rowOuter - 10;
+  const nameSize = boardNameSize(view.results.flatMap((r) => [r.home, r.away]), width, barHeight);
 
-  const visuals = new Map<number, TeamVisual>();
-  for (const r of view.results) {
-    visuals.set(r.home.id, r.home);
-    visuals.set(r.away.id, r.away);
-  }
-  const scoreText = (m: StatMatch) => `${visuals.get(m.homeTeamId)!.abbr} ${m.homeScore}-${m.awayScore} ${visuals.get(m.awayTeamId)!.abbr}`;
+  const cellFor = (r: SummaryView['results'][number]): BoardCell =>
+    r.pending
+      ? { label: r.match.status === 'postponed' ? 'APLAZADO' : 'PENDIENTE', value: '—', tone: 'off' }
+      : { label: 'FINAL', value: `${r.match.homeScore} - ${r.match.awayScore}`, tone: 'final' };
 
-  const highlight = (label: string, m: StatMatch | null, w: number) =>
-    card(
-      [
-        sectionLabel(label, { color: palette.accent, size: type.micro + 2 }),
-        line(m ? scoreText(m) : '—', { fontFamily: fonts.display, fontWeight: 800, fontSize: compact ? 46 : 56, color: palette.paper, marginTop: 6 }),
-      ],
-      { flexDirection: 'column', width: w, height: highlightHeight, padding: '18px 24px', justifyContent: 'center' },
-    );
+  const rows = h(
+    'div',
+    { flexDirection: 'column', flexGrow: 1, justifyContent: 'center', gap },
+    view.results.map((r) =>
+      boardRow({
+        home: r.home,
+        away: r.away,
+        width,
+        height: barHeight,
+        nameSize,
+        cell: cellFor(r),
+      }),
+    ),
+  );
 
-  const half = Math.floor((width - 16) / 2);
-  const body = [
+  const stat = (value: string, label: string) =>
     h(
       'div',
-      { flexDirection: 'column', gap },
-      view.results.map((r) =>
-        matchRow({
-          home: r.home,
-          away: r.away,
-          width,
-          height: rowHeight,
-          center: r.pending ? (r.match.status === 'postponed' ? 'APLAZ.' : 'PEND.') : `${r.match.homeScore} - ${r.match.awayScore}`,
-          centerTone: r.pending ? 'pending' : 'score',
-          highlight: !r.pending && (r.match === s.biggestWin || r.match === s.highestScoring),
-        }),
-      ),
-    ),
-    h('div', { gap: 16, marginTop: 20, width }, highlight('Mayor goleada', s.biggestWin, half), highlight('Partido con más goles', s.highestScoring, half)),
-    totalsHeight
-      ? h(
-          'div',
-          { justifyContent: 'space-between', marginTop: 24, width, padding: '0 8px' },
-          bigStat(String(s.goals), 'goles'),
-          bigStat(s.averageGoals.toFixed(2).replace('.', ','), 'por partido'),
-          bigStat(String(s.homeWins), 'ganó el local'),
-          bigStat(String(s.draws), 'empates'),
-          bigStat(String(s.awayWins), 'ganó la visita'),
-        )
-      : null,
-  ];
+      { flexDirection: 'column', alignItems: 'center', justifyContent: 'center', flexGrow: 1 },
+      h('div', { fontFamily: fonts.display, fontWeight: 800, fontSize: Math.round(stripHeight * 0.44), lineHeight: 1, color: palette.paper }, value),
+      line(label.toUpperCase(), { fontFamily: fonts.display, fontWeight: 700, fontSize: compact ? 15 : 18, letterSpacing: 1.5, color: palette.muted, marginTop: 6 }),
+    );
+  const divider = () => h('div', { width: 1, height: Math.round(stripHeight * 0.55), backgroundColor: 'rgba(255, 255, 255, 0.16)' });
+  const strip = h(
+    'div',
+    { width, height: stripHeight, marginTop: stripGap, alignItems: 'center', backgroundColor: surface.bar, borderTop: `3px solid ${palette.accent}` },
+    stat(String(s.goals), 'goles'),
+    divider(),
+    stat(s.averageGoals.toFixed(2).replace('.', ','), 'por partido'),
+    divider(),
+    stat(String(s.homeWins), 'ganó el local'),
+    divider(),
+    stat(String(s.draws), 'empates'),
+    divider(),
+    stat(String(s.awayWins), 'ganó la visita'),
+  );
 
-  return frame({ format, brand, competition: view.competition, kicker: view.kicker, title: 'Resumen de la fecha', titleAccent: 'fecha', body });
+  const kicker = view.kicker.includes(s.matchday.label) ? view.kicker.replace(s.matchday.label, 'Resultados') : `${view.kicker} · Resultados`;
+  return frame({ format, brand, competition: view.competition, kicker, title: boardTitle(s.matchday.label), body: [rows, strip] });
 }

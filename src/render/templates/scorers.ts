@@ -6,7 +6,7 @@ import { meter } from '../../design/components/stats.ts';
 import { teamMark } from '../../design/components/team.ts';
 import { withAlpha } from '../../design/color.ts';
 import { h, line, type VNode } from '../../design/h.ts';
-import { fonts, palette, type, type Format } from '../../design/tokens.ts';
+import { fonts, palette, type, type Format, surface, tinted } from '../../design/tokens.ts';
 import { bodyHeight, contentWidth } from './common.ts';
 
 export function scorersTemplate(view: ScorersView, format: Format, brand: BrandInfo): VNode {
@@ -30,7 +30,8 @@ export function scorersTemplate(view: ScorersView, format: Format, brand: BrandI
         alignItems: 'center',
         padding: '0 20px',
         borderRadius: 14,
-        backgroundColor: leader ? withAlpha(palette.accent, 0.1) : i % 2 ? palette.inkRaised : 'transparent',
+        backgroundColor: i % 2 ? surface.alt : surface.bar,
+        backgroundImage: leader ? tinted(palette.accent, 0.16) : undefined,
         borderLeft: `6px solid ${leader ? palette.accent : 'transparent'}`,
       },
       h('div', { width: 64, fontFamily: fonts.display, fontWeight: 800, fontSize: Math.round(rowHeight * 0.46), color: leader ? palette.accent : palette.muted }, String(r.position)),

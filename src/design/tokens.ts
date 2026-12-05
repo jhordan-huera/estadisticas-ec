@@ -1,28 +1,88 @@
 // Sistema de diseño de Datazo EC: paleta, tipografía, espaciado, rejilla y formatos.
-// Dirección visual: tema claro con los colores del logo — fondo claro azulado, texto azul
-// marino, cifras condensadas grandes y un único acento azul.
+// Dirección visual "tablero": estadio de noche al fondo, barras azul marino y recuadros
+// de marcador en el color de acento, como los gráficos de una transmisión.
 
-export const palette = {
-  // Tema claro con los colores del logo. Por compatibilidad, "ink" es el fondo y "paper" el texto.
-  ink: '#f3f7fc',
-  inkRaised: '#ffffff',
-  inkHigh: '#e6eef8',
-  line: '#d5e0ee',
-  paper: '#0b1a33',
-  muted: '#566a85',
-  faint: '#8a9bb2',
-  // Azul del logo, un punto más oscuro para que el texto pequeño se lea bien sobre fondo claro.
-  accent: '#0a78db',
-  onAccent: '#ffffff',
-  /** Azul vivo del anillo del logo: brillos y detalles, no texto. */
+export interface Palette {
+  /** Fondo de la pieza (debajo de la ilustración del estadio). */
+  ink: string;
+  /** Barras y tarjetas, translúcidas sobre el estadio. */
+  inkRaised: string;
+  /** Pistas de barras, chips y celdas resaltadas. */
+  inkHigh: string;
+  line: string;
+  /** Texto principal. */
+  paper: string;
+  muted: string;
+  faint: string;
+  accent: string;
+  /** Texto sobre el acento. */
+  onAccent: string;
+  /** Brillo de los reflectores: brillos y detalles, no texto. */
+  stadium: string;
+  win: string;
+  draw: string;
+  loss: string;
+  red: string;
+  yellow: string;
+  neutralTeam: string;
+}
+
+export const palette: Palette = {
+  ink: '#05101f',
+  inkRaised: 'rgba(7, 19, 40, 0.9)',
+  inkHigh: 'rgba(255, 255, 255, 0.1)',
+  line: 'rgba(255, 255, 255, 0.14)',
+  paper: '#ffffff',
+  muted: '#a9bcd4',
+  faint: '#7189a8',
+  accent: '#2d9cff',
+  onAccent: '#04101f',
   stadium: '#0a97f7',
-  win: '#1a9e4b',
+  win: '#2fbf62',
   draw: '#94a3b8',
-  loss: '#e5484d',
-  red: '#e5383b',
+  loss: '#f0524f',
+  red: '#ef3b3f',
   yellow: '#f5c518',
   neutralTeam: '#3a4655',
+};
+
+/**
+ * Colores de acento disponibles (marca.acento en la configuración):
+ * "azul" sale del anillo del logo; "lima" se acerca al estilo de las transmisiones
+ * sin copiar el amarillo de ninguna marca.
+ */
+export const accents = {
+  azul: { accent: '#2d9cff', onAccent: '#04101f' },
+  lima: { accent: '#b4f03a', onAccent: '#06101f' },
 } as const;
+
+export type AccentName = keyof typeof accents;
+
+export function isAccentName(value: string): value is AccentName {
+  return Object.hasOwn(accents, value);
+}
+
+/** Cambia el acento de todas las piezas (se aplica una vez al arrancar). */
+export function applyAccent(name: AccentName): void {
+  Object.assign(palette, accents[name]);
+}
+
+/**
+ * Superficies del tablero: barras casi opacas para que el público del fondo no se cuele
+ * entre los números. "alt" es la fila alterna de tablas y listas.
+ */
+export const surface = {
+  bar: 'rgba(6, 16, 34, 0.92)',
+  alt: 'rgba(14, 31, 60, 0.92)',
+  strip: 'rgba(3, 10, 22, 0.86)',
+} as const;
+
+/** Velo del color dado sobre una superficie (para resaltar una fila sin volverla transparente). */
+export function tinted(color: string, alpha: number): string {
+  const n = Number.parseInt(color.replace('#', ''), 16);
+  const rgba = `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+  return `linear-gradient(0deg, ${rgba}, ${rgba})`;
+}
 
 export const fonts = {
   display: 'Barlow Condensed',

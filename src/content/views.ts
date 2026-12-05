@@ -51,10 +51,15 @@ export interface FixtureItem {
   home: TeamVisual;
   away: TeamVisual;
   time: string;
+  /** Día corto para el tablero: "dom 6". */
+  dayShort: string;
   venue?: string;
   city?: string;
   group?: string;
   status: StatMatch['status'];
+  /** Marcador si el partido ya empezó (la cartelera se puede dibujar con la fecha en curso). */
+  homeScore: number | null;
+  awayScore: number | null;
 }
 
 export interface FixturesView {
@@ -76,10 +81,13 @@ export function fixturesView(ctx: ViewContext, day: Matchday): FixturesView {
       home: ctx.visuals.get(m.homeTeamId)!,
       away: ctx.visuals.get(m.awayTeamId)!,
       time: local.time,
+      dayShort: `${local.weekday.slice(0, 3)} ${Number(local.date.slice(8))}`,
       venue: m.venue ?? undefined,
       city: m.city ?? undefined,
       group: groupName(ctx, m),
       status: m.status,
+      homeScore: m.homeScore,
+      awayScore: m.awayScore,
     });
   }
   return { kind: 'cartelera', competition: competitionLabel(ctx), kicker: matchdayKicker(ctx, day), matchday: day, days };

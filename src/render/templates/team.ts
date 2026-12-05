@@ -7,7 +7,7 @@ import { teamMark } from '../../design/components/team.ts';
 import { withAlpha } from '../../design/color.ts';
 import { h, line, type VNode } from '../../design/h.ts';
 import { fitSize } from '../../design/text-fit.ts';
-import { fonts, palette, type, type Format } from '../../design/tokens.ts';
+import { fonts, palette, type, type Format, surface } from '../../design/tokens.ts';
 import type { Streaks } from '../../stats/team.ts';
 import { contentWidth, isCompact, sectionLabel } from './common.ts';
 
@@ -63,7 +63,7 @@ export function teamTemplate(view: TeamStatsView, format: Format, brand: BrandIn
   const record = (s: typeof p.home) => `${s.won}G ${s.drawn}E ${s.lost}P`;
   const stats = h(
     'div',
-    { justifyContent: 'space-between', width, padding: '0 8px' },
+    { justifyContent: 'space-between', width: width - 48 },
     bigStat(String(p.total.cleanSheets), 'vallas invictas', { color: palette.accent }),
     bigStat(record(p.home), 'de local', { size: compact ? 40 : 48 }),
     bigStat(record(p.away), 'de visita', { size: compact ? 40 : 48 }),
@@ -75,7 +75,7 @@ export function teamTemplate(view: TeamStatsView, format: Format, brand: BrandIn
     ? null
     : h(
         'div',
-        { justifyContent: 'space-between', width, padding: '0 8px', marginTop: 28, borderTop: `1px solid ${palette.line}`, paddingTop: 28 },
+        { justifyContent: 'space-between', width: width - 48, marginTop: 24, borderTop: `1px solid ${palette.line}`, paddingTop: 24 },
         bigStat(avg(p.total.goalsFor), 'goles por partido', { size: 48 }),
         bigStat(avg(p.total.goalsAgainst), 'recibidos por partido', { size: 48 }),
         bigStat(String(p.total.failedToScore), 'partidos sin marcar', { size: 48 }),
@@ -86,8 +86,8 @@ export function teamTemplate(view: TeamStatsView, format: Format, brand: BrandIn
     header,
     h('div', { flexDirection: 'column', gap: 12, marginTop: compact ? 22 : 36 }, sectionLabel('Últimos 5 partidos'), formTiles),
     h('div', { marginTop: compact ? 18 : 28 }, bars),
-    h('div', { marginTop: compact ? 18 : 32 }, stats),
-    extra,
+    // Cifras sueltas en un panel oscuro, como el resto del tablero.
+    h('div', { flexDirection: 'column', marginTop: compact ? 18 : 28, padding: compact ? '18px 24px' : '26px 24px', backgroundColor: surface.bar, borderRadius: 24 }, stats, extra),
   ];
   return frame({ format, brand, competition: view.competition, kicker: view.kicker, title: 'Radiografía', titleAccent: 'Radiografía', body });
 }

@@ -1,3 +1,4 @@
+import { frameBodyHeight } from '../../design/components/brand.ts';
 import { h, line, type VNode } from '../../design/h.ts';
 import { fonts, palette, type, type Format } from '../../design/tokens.ts';
 
@@ -7,8 +8,7 @@ export function contentWidth(format: Format): number {
 
 /** Alto disponible para el cuerpo dentro del marco (cabecera, título y pie descontados). */
 export function bodyHeight(format: Format): number {
-  // Descuenta la cabecera, el título y el pie con el logo de la marca.
-  return format.height <= 1080 ? 704 : 914;
+  return frameBodyHeight(format);
 }
 
 export function isCompact(format: Format): boolean {

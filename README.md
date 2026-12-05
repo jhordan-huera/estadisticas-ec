@@ -52,7 +52,7 @@ Todos se ejecutan con `npm run cli -- <comando>` (o `node src/cli/main.ts <coman
 | `duelo --local LDU --visita IDV` | Historial de la temporada entre dos equipos |
 | `resumen [--fase 2 --numero 5]` | Resumen de una fecha (por defecto, la última completa) |
 | `verificar` | Contrasta nuestra tabla con la que publica ESPN |
-| `muestras [--formato vertical\|cuadrado] [--logos]` | Genera las 8 piezas con datos reales (con `--logos`, en `out/muestras-con-logos/`) |
+| `muestras [--formato vertical\|cuadrado] [--logos] [--salida carpeta]` | Genera las 8 piezas con datos reales (con `--logos`, en `out/muestras-con-logos/`) |
 | `sitio [--salida out/sitio]` | Genera el panel web estático |
 | `planificar` | Decide qué publicar y lo encola (sin duplicados) |
 | `generar` | Dibuja imagen y texto de lo pendiente |
@@ -103,6 +103,7 @@ npm test            # pruebas (motor de estadísticas, planificador, cola, texto
 | `MARCADOR_CACHE_DB` | `data/cache-http.sqlite` | Caché HTTP (efímera) |
 | `TSDB_API_KEY` | `123` | Clave de TheSportsDB (la gratuita es pública) |
 | `MARCADOR_USAR_LOGOS` | — | `true` o `false`: sobrescribe `usarLogos` sin tocar la configuración |
+| `MARCADOR_ACENTO` | — | `azul` o `lima`: sobrescribe `marca.acento` (color de los recuadros del tablero) |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` o `error` |
 
 Hay un ejemplo en [`.env.example`](.env.example).

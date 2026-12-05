@@ -3,7 +3,8 @@
     "nombre": "Datazo EC",
     "usuario": "@datazo.ec",
     "pie": "No afiliados a la LigaPro ni a los clubes",
-    "usarLogos": true
+    "usarLogos": true,
+    "acento": "azul"
   },
   "temporada": 2026,
   "zonaHoraria": "America/Guayaquil",

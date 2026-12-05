@@ -3,16 +3,16 @@
 import type { Outcome } from '../../stats/types.ts';
 import { withAlpha } from '../color.ts';
 import { h, line, type VNode } from '../h.ts';
-import { fonts, palette, radius, type } from '../tokens.ts';
+import { fonts, palette, radius, surface, type } from '../tokens.ts';
 
 export type Tone = 'accent' | 'muted' | 'loss' | 'outline';
 
 export function chip(text: string, tone: Tone = 'muted', size: number = type.small): VNode {
   const styles: Record<Tone, { bg: string; fg: string; border: string }> = {
     accent: { bg: palette.accent, fg: palette.onAccent, border: palette.accent },
-    muted: { bg: palette.inkHigh, fg: palette.paper, border: palette.line },
+    muted: { bg: surface.alt, fg: palette.paper, border: palette.line },
     loss: { bg: withAlpha(palette.loss, 0.16), fg: palette.loss, border: withAlpha(palette.loss, 0.5) },
-    outline: { bg: 'transparent', fg: palette.muted, border: palette.line },
+    outline: { bg: surface.bar, fg: palette.muted, border: palette.line },
   };
   const s = styles[tone];
   return h(

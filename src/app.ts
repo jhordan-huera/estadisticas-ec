@@ -3,6 +3,7 @@
 import { loadConfig, type AppConfig } from './core/config.ts';
 import { SqliteHttpCache } from './core/http/cache.ts';
 import { createLogger, type Logger } from './core/logger.ts';
+import { applyAccent, isAccentName } from './design/tokens.ts';
 import { openDatabase, type Db } from './db/connection.ts';
 import { migrate } from './db/migrate.ts';
 import { createProviders, type ProviderRegistry } from './providers/registry.ts';
@@ -17,6 +18,8 @@ export interface AppContext {
 
 export function createApp(rootDir = process.cwd()): AppContext {
   const config = loadConfig(rootDir);
+  const accent = config.file.marca.acento;
+  if (accent && isAccentName(accent)) applyAccent(accent);
   const logger = createLogger({ level: config.env.logLevel });
   const db = openDatabase(config.env.dbPath);
   migrate(db, logger.child('db'));

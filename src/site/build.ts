@@ -144,12 +144,12 @@ function badge(team: TeamVisual): string {
 }
 
 const CSS = `
-:root{--win:${palette.win};--ink:${palette.ink};--raised:${palette.inkRaised};--high:${palette.inkHigh};--line:${palette.line};--paper:${palette.paper};--muted:${palette.muted};--accent:${palette.accent};--loss:${palette.loss}}
+:root{--win:${palette.win};--ink:${palette.ink};--raised:${palette.inkRaised};--high:${palette.inkHigh};--line:${palette.line};--paper:${palette.paper};--muted:${palette.muted};--accent:${palette.accent};--on-accent:${palette.onAccent};--loss:${palette.loss}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--ink);color:var(--paper);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 .top{border-top:6px solid var(--accent);padding:24px 16px 8px;max-width:980px;margin:0 auto;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;justify-content:space-between}
 .brand{font-weight:800;letter-spacing:.04em;font-size:22px;display:flex;gap:8px;align-items:center}
-.brand b{background:var(--accent);color:#fff;padding:0 8px;border-radius:5px}
+.brand b{background:var(--accent);color:var(--on-accent);padding:0 8px;border-radius:5px}
 .meta{color:var(--muted);font-size:14px}
 .jump{max-width:980px;margin:0 auto;padding:8px 16px;display:flex;gap:16px;flex-wrap:wrap;font-size:14px}
 .jump a{color:var(--accent);text-decoration:none;font-weight:600}

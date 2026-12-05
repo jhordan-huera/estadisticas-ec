@@ -4,7 +4,7 @@ import type { Outcome } from '../../stats/types.ts';
 import { withAlpha } from '../color.ts';
 import { h, img, line, type VNode } from '../h.ts';
 import { fitSize } from '../text-fit.ts';
-import { fonts, palette } from '../tokens.ts';
+import { fonts, palette, surface, tinted } from '../tokens.ts';
 import { formDots } from './stats.ts';
 import { teamMark, type TeamVisual } from './team.ts';
 
@@ -71,7 +71,8 @@ export function tableRow(p: TableRowProps): VNode {
       alignItems: 'center',
       padding: '0 12px',
       borderRadius: 10,
-      backgroundColor: p.zone === 'leader' ? withAlpha(palette.accent, 0.1) : p.striped ? palette.inkRaised : 'transparent',
+      backgroundColor: p.striped ? surface.alt : surface.bar,
+      backgroundImage: p.zone === 'leader' ? tinted(palette.accent, 0.16) : undefined,
       borderLeft: `6px solid ${p.zone === 'leader' ? palette.accent : 'transparent'}`,
     },
     h('div', { ...num, width: p.cols.pos, color: p.zone === 'leader' ? palette.accent : palette.muted }, String(p.position)),
