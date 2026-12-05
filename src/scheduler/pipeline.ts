@@ -7,7 +7,7 @@
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { AppContext } from '../app.ts';
-import type { PostKind } from '../core/config.ts';
+import { coachesByAbbr, type PostKind } from '../core/config.ts';
 import { describeError } from '../core/errors.ts';
 import { localToday } from '../core/time.ts';
 import {
@@ -54,7 +54,7 @@ class Contexts {
     if (!ctx) {
       const { config } = this.#app;
       const logos = loadLogos(resolve(config.rootDir, 'assets/logos'), config.file.marca.usarLogos === true);
-      ctx = createViewContext(loadSeason(this.#app.db, code, season), tableRulesFor(config, code), logos, config.file.zonaHoraria);
+      ctx = createViewContext(loadSeason(this.#app.db, code, season), tableRulesFor(config, code), logos, config.file.zonaHoraria, coachesByAbbr(config.teams));
       this.#cache.set(key, ctx);
     }
     return ctx;

@@ -1,7 +1,7 @@
 // Redactor de textos: arma el pie de cada publicación a partir de su modelo de vista,
 // con plantillas propias, variantes deterministas y reglas por situación. Sin IA.
 
-import type { CopyConfig, TeamOverride } from '../core/config.ts';
+import { coachesByAbbr, type CopyConfig, type TeamOverride } from '../core/config.ts';
 import type {
   AnyView,
   FixturesView,
@@ -98,7 +98,7 @@ export function writeCaption(view: AnyView, ctx: CopyContext): Caption {
       body = h2h(view, seed);
       break;
     case 'alineaciones':
-      body = lineups(view, coachMap(ctx.teamOverrides));
+      body = lineups(view, coachesByAbbr(ctx.teamOverrides));
       break;
   }
   const hashtags = hashtagsFor(view.kind, body.teams, ctx.config.hashtags, teamHashtagMap(ctx.teamOverrides));
@@ -346,15 +346,9 @@ function lineups(view: LineupsView, coaches: Map<string, string>) {
     ],
     teams: [view.home.team, view.away.team],
     situation: 'alineaciones',
-    alt: `Carrusel de alineaciones: primero ${formation(view.home)}, después ${formation(view.away)}; cada titular sobre la cancha con la camiseta del partido, dorsal y apellido, y los suplentes debajo.`,
+    alt: `Carrusel de alineaciones: primero ${formation(view.home)}, después ${formation(view.away)}; cada titular sobre la cancha con la camiseta del partido, dorsal y apellido; la formación va debajo de la cancha y los suplentes al costado.`,
     warnings,
   };
-}
-
-function coachMap(overrides: Record<string, TeamOverride>): Map<string, string> {
-  const map = new Map<string, string>();
-  for (const o of Object.values(overrides)) if (o.abrev && o.dt?.trim()) map.set(o.abrev, o.dt.trim());
-  return map;
 }
 
 // ── Utilidades ────────────────────────────────────────────────────────────

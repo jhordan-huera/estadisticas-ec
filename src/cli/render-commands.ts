@@ -3,6 +3,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { AppContext } from '../app.ts';
+import { coachesByAbbr } from '../core/config.ts';
 import {
   createViewContext,
   fixturesView,
@@ -38,7 +39,7 @@ export function rendererFor(app: AppContext): Renderer {
 export function viewContextFor(app: AppContext, code: string, year: number, withLogos = app.config.file.marca.usarLogos === true) {
   const data = loadSeason(app.db, code, year);
   const logos = loadLogos(resolve(app.config.rootDir, 'assets/logos'), withLogos);
-  return createViewContext(data, tableRulesFor(app.config, code), logos, app.config.file.zonaHoraria);
+  return createViewContext(data, tableRulesFor(app.config, code), logos, app.config.file.zonaHoraria, coachesByAbbr(app.config.teams));
 }
 
 export function copyContextFor(app: AppContext, view: ViewContext): CopyContext {
@@ -65,12 +66,14 @@ async function sampleViews(app: AppContext, args: ParsedArgs): Promise<{ ctx: Vi
   const team = (teamAbbr && [...ctx.data.teams.values()].find((t) => t.abbr === teamAbbr)) || ctx.data.teams.get(spotlight?.teamId ?? featured.homeTeamId)!;
   const spotlightReason = spotlight && spotlight.teamId === team.id ? spotlight.reason : undefined;
   // Alineaciones de muestra: las guardadas o, si no hay, las del partido de ejemplo ya jugado.
-  let lineupMatch = ctx.data.matches.find((m) => (ctx.data.lineups.get(m.id)?.length ?? 0) === 2);
+  // La más reciente: así la muestra usa nombres y camisetas actuales.
+  const latestLineup = () => ctx.data.matches.filter((m) => (ctx.data.lineups.get(m.id)?.length ?? 0) === 2).sort((a, b) => a.kickoffUtc.localeCompare(b.kickoffUtc)).at(-1);
+  let lineupMatch = latestLineup();
   if (!lineupMatch) {
     const ext = many<{ external_id: string }>(app.db, 'SELECT external_id FROM matches WHERE id = :id', { id: featured.id })[0]?.external_id;
     if (ext) await syncLineups(app, code, { matchExternalId: ext, season: year });
     ctx = viewContextFor(app, code, year, withLogos);
-    lineupMatch = ctx.data.matches.find((m) => (ctx.data.lineups.get(m.id)?.length ?? 0) === 2);
+    lineupMatch = latestLineup();
   }
   const lineupDay = lineupMatch?.round != null ? days.find((d) => d.stageId === lineupMatch!.stageId && d.round === lineupMatch!.round) : undefined;
   return { ctx, items: [

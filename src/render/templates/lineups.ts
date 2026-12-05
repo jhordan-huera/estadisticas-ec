@@ -1,21 +1,22 @@
 // 8. Alineaciones confirmadas: carrusel con una imagen por equipo, primero el local.
-// Cada equipo ocupa la cancha entera atacando hacia arriba (arquero abajo, delanteros arriba)
-// y debajo van sus suplentes.
+// A la izquierda, la cancha (el equipo ataca hacia arriba: arquero abajo) con la formación
+// debajo; a la derecha, un panel con el escudo, los suplentes y el DT (si está cargado).
 
+import { Resvg } from '@resvg/resvg-js';
 import type { LineupKit, LineupSide, LineupsView } from '../../content/views.ts';
 import { frame, type BrandInfo } from '../../design/components/brand.ts';
-import { chip } from '../../design/components/stats.ts';
 import { teamMark } from '../../design/components/team.ts';
-import { luminance, withAlpha } from '../../design/color.ts';
+import { luminance, readableOn } from '../../design/color.ts';
 import { h, img, line, type VNode } from '../../design/h.ts';
 import { estimateWidth, fitSize } from '../../design/text-fit.ts';
-import { fonts, palette, surface, type, type Format } from '../../design/tokens.ts';
+import { fonts, palette, type, type Format } from '../../design/tokens.ts';
+import type { StatLineupPlayer } from '../../stats/types.ts';
 import { bodyHeight, capitalize, contentWidth, isCompact } from './common.ts';
 
-const GRASS = '#0f4c3c';
-const GRASS_STRIPE = '#0d4335';
-const CHALK = 'rgba(255, 255, 255, 0.6)';
 const KICKER_SPACING = 3;
+/** Fondo de las etiquetas con nombres (azul marino casi opaco, como en las pizarras de TV). */
+const PILL = '#081226';
+const PILL_BORDER = '1px solid rgba(255, 255, 255, 0.14)';
 
 export function lineupSlides(view: LineupsView, format: Format, brand: BrandInfo): VNode[] {
   return [
@@ -32,18 +33,21 @@ export function lineupsTemplate(view: LineupsView, format: Format, brand: BrandI
 function teamSlide(view: LineupsView, side: LineupSide, rival: LineupSide, label: string, n: number, format: Format, brand: BrandInfo): VNode {
   const width = contentWidth(format);
   const compact = isCompact(format);
-  const stripHeight = compact ? 56 : 72;
-  const gap = compact ? 10 : 14;
-  const benchHeight = side.bench.length ? (compact ? 84 : 110) : 0;
-  const pitchHeight = bodyHeight(format) - stripHeight - gap - (benchHeight ? gap + benchHeight : 0);
+  const height = bodyHeight(format);
+  const gap = compact ? 16 : 20;
+  const pillHeight = compact ? 46 : 56;
+  const pillGap = compact ? 10 : 14;
+  const pitchHeight = height - pillHeight - pillGap;
+  // La cancha conserva una proporción cercana a la real (68 x 105); el resto es para el panel.
+  const pitchWidth = Math.min(Math.round(pitchHeight / 1.45), Math.round(width * 0.64));
+  const panelWidth = width - pitchWidth - gap;
 
-  const body = [
-    strip(side, rival, width, stripHeight),
-    h('div', { height: gap }),
-    pitch(side, width, pitchHeight, compact),
-    benchHeight ? h('div', { height: gap }) : null,
-    benchHeight ? bench(side, width, benchHeight, compact) : null,
-  ];
+  const body = h(
+    'div',
+    { width, height, gap },
+    h('div', { flexDirection: 'column', width: pitchWidth, gap: pillGap }, pitch(side, pitchWidth, pitchHeight, compact), formationPill(side.formation, pitchWidth, pillHeight)),
+    sidePanel(side, rival, panelWidth, height, compact),
+  );
   return frame({ format, brand, competition: view.competition, kicker: kickerFor(view, n, width), title: `Alineación ${label}`, titleAccent: label, body });
 }
 
@@ -56,117 +60,271 @@ function kickerFor(view: LineupsView, n: number, width: number): string {
   return [view.kicker, view.time, pager].filter(Boolean).join(' · ');
 }
 
-function strip(side: LineupSide, rival: LineupSide, width: number, height: number): VNode {
-  const mark = height - 8;
+// ── Cancha ────────────────────────────────────────────────────────────────
+
+function pitch(side: LineupSide, W: number, H: number, compact: boolean): VNode {
   return h(
     'div',
-    { width, height, alignItems: 'center', justifyContent: 'space-between', padding: '0 20px 0 8px', flexShrink: 0, backgroundColor: surface.bar },
-    h(
-      'div',
-      { alignItems: 'center', gap: 16 },
-      teamMark(side.team, mark),
-      line(side.team.shortName, { fontFamily: fonts.display, fontWeight: 800, fontSize: fitSize(side.team.shortName, width * 0.42, height * 0.72, 26, 'display'), color: palette.paper }),
-      side.formation ? chip(side.formation, 'accent', type.micro + 4) : null,
-    ),
-    h(
-      'div',
-      { alignItems: 'center', gap: 10, maxWidth: width * 0.36 },
-      line('VS', { fontFamily: fonts.display, fontWeight: 600, fontSize: type.micro, letterSpacing: 2, color: palette.muted }),
-      teamMark(rival.team, Math.round(height * 0.5)),
-      line(rival.team.shortName, { fontFamily: fonts.display, fontWeight: 700, fontSize: type.micro + 4, color: palette.muted }),
-    ),
+    {
+      position: 'relative',
+      width: W,
+      height: H,
+      flexShrink: 0,
+      borderRadius: 10,
+      overflow: 'hidden',
+      backgroundImage: `url(${pitchImage(W, H)})`,
+      backgroundSize: `${W}px ${H}px`,
+    },
+    placePlayers(side, W, H, compact ? 50 : 62),
   );
 }
 
-function pitch(side: LineupSide, W: number, H: number, compact: boolean): VNode {
-  const inset = 14;
-  const chalk = 3;
-  const abs = (style: Record<string, string | number>) => h('div', { position: 'absolute', ...style });
-  const stripes = Array.from({ length: 10 }, (_, i) =>
-    abs({ left: 0, top: (H / 10) * i, width: W, height: H / 10, backgroundColor: i % 2 ? GRASS_STRIPE : GRASS }),
-  );
-  const boxW = W * 0.46;
-  const boxH = H * 0.13;
-  const smallW = W * 0.22;
-  const smallH = H * 0.055;
-  const circle = H * 0.2;
-  const lines = [
-    abs({ left: inset, top: inset, width: W - 2 * inset, height: H - 2 * inset, border: `${chalk}px solid ${CHALK}`, borderRadius: 6 }),
-    abs({ left: inset, top: H / 2 - chalk / 2, width: W - 2 * inset, height: chalk, backgroundColor: CHALK }),
-    abs({ left: W / 2 - circle / 2, top: H / 2 - circle / 2, width: circle, height: circle, border: `${chalk}px solid ${CHALK}`, borderRadius: 999 }),
-    abs({ left: (W - boxW) / 2, top: inset, width: boxW, height: boxH, border: `${chalk}px solid ${CHALK}`, borderTop: 'none' }),
-    abs({ left: (W - smallW) / 2, top: inset, width: smallW, height: smallH, border: `${chalk}px solid ${CHALK}`, borderTop: 'none' }),
-    abs({ left: (W - boxW) / 2, top: H - inset - boxH, width: boxW, height: boxH, border: `${chalk}px solid ${CHALK}`, borderBottom: 'none' }),
-    abs({ left: (W - smallW) / 2, top: H - inset - smallH, width: smallW, height: smallH, border: `${chalk}px solid ${CHALK}`, borderBottom: 'none' }),
-  ];
-  const size = compact ? 54 : 70;
-  return h(
-    'div',
-    { position: 'relative', width: W, height: H, flexShrink: 0, borderRadius: 18, overflow: 'hidden', border: `1px solid ${palette.line}` },
-    [...stripes, ...lines, ...placePlayers(side, W, H, size)],
-  );
+const pitchCache = new Map<string, string>();
+
+/** Césped a rayas y líneas reglamentarias (medidas de 68 x 105 m llevadas al tamaño de la cancha). */
+function pitchImage(W: number, H: number): string {
+  const key = `${W}x${H}`;
+  const cached = pitchCache.get(key);
+  if (cached) return cached;
+  const inset = 18;
+  const sx = (W - 2 * inset) / 68;
+  const sy = (H - 2 * inset) / 105;
+  const X = (m: number) => Math.round((inset + m * sx) * 10) / 10;
+  const Y = (m: number) => Math.round((inset + m * sy) * 10) / 10;
+  const stroke = 'fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="3"';
+  const bands = 12;
+  const stripes = Array.from({ length: bands }, (_, i) => `<rect x="0" y="${(H / bands) * i}" width="${W}" height="${H / bands + 1}" fill="${i % 2 ? '#4a8752' : '#53935b'}"/>`).join('');
+  const rect = (x0: number, y0: number, x1: number, y1: number) => `<rect x="${X(x0)}" y="${Y(y0)}" width="${X(x1) - X(x0)}" height="${Y(y1) - Y(y0)}" ${stroke}/>`;
+  const dot = (x: number, y: number) => `<circle cx="${X(x)}" cy="${Y(y)}" r="4" fill="#ffffff" fill-opacity="0.9"/>`;
+  const r = 9.15;
+  const rx = r * sx;
+  const ry = r * sy;
+  // Medialuna: la parte del círculo del penal que queda fuera del área grande.
+  const t = Math.asin((16.5 - 11) / r);
+  const cosT = Math.cos(t) * r;
+  const sinT = Math.sin(t) * r;
+  const corner = 1.8;
+  const crx = corner * sx;
+  const cry = corner * sy;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+${stripes}
+${rect(0, 0, 68, 105)}
+<line x1="${X(0)}" y1="${Y(52.5)}" x2="${X(68)}" y2="${Y(52.5)}" ${stroke}/>
+<ellipse cx="${X(34)}" cy="${Y(52.5)}" rx="${rx}" ry="${ry}" ${stroke}/>
+${dot(34, 52.5)}
+${rect(34 - 20.16, 0, 34 + 20.16, 16.5)}${rect(34 - 9.16, 0, 34 + 9.16, 5.5)}${dot(34, 11)}
+${rect(34 - 20.16, 105 - 16.5, 34 + 20.16, 105)}${rect(34 - 9.16, 105 - 5.5, 34 + 9.16, 105)}${dot(34, 94)}
+<path d="M ${X(34 + cosT)} ${Y(11 + sinT)} A ${rx} ${ry} 0 0 1 ${X(34 - cosT)} ${Y(11 + sinT)}" ${stroke}/>
+<path d="M ${X(34 - cosT)} ${Y(94 - sinT)} A ${rx} ${ry} 0 0 1 ${X(34 + cosT)} ${Y(94 - sinT)}" ${stroke}/>
+<path d="M ${X(0)} ${Y(corner)} A ${crx} ${cry} 0 0 0 ${X(corner)} ${Y(0)}" ${stroke}/>
+<path d="M ${X(68 - corner)} ${Y(0)} A ${crx} ${cry} 0 0 0 ${X(68)} ${Y(corner)}" ${stroke}/>
+<path d="M ${X(0)} ${Y(105 - corner)} A ${crx} ${cry} 0 0 1 ${X(corner)} ${Y(105)}" ${stroke}/>
+<path d="M ${X(68 - corner)} ${Y(105)} A ${crx} ${cry} 0 0 1 ${X(68)} ${Y(105 - corner)}" ${stroke}/>
+</svg>`;
+  const png = new Resvg(svg, { fitTo: { mode: 'width', value: W }, font: { loadSystemFonts: false } }).render().asPng();
+  const uri = `data:image/png;base64,${Buffer.from(png).toString('base64')}`;
+  pitchCache.set(key, uri);
+  return uri;
 }
+
+interface Spot {
+  player: StatLineupPlayer;
+  x: number;
+  y: number;
+  keeper: boolean;
+  row: number;
+}
+
+const LABEL_PADDING = 16;
+const LABEL_GAP = 8;
 
 /** El arquero junto al arco de abajo y cada línea más arriba; dentro de la fila, de banda izquierda a derecha. */
 function placePlayers(side: LineupSide, W: number, H: number, baseSize: number): VNode[] {
   // El apellido va debajo de la camiseta: la fila del arquero se sube para que no toque el borde.
   const bottom = H - H * 0.06 - baseSize * 1.25;
-  const top = H * 0.13;
-  const step = (bottom - top) / Math.max(1, side.rows.length - 1);
+  const top = H * 0.1;
+  const rows = side.rows;
+  const step = (bottom - top) / Math.max(1, rows.length - 1);
   // Con muchas líneas (4-1-2-1-2) se achican las camisetas para que no se pisen.
   const size = Math.min(baseSize, Math.floor((step - 6) / 1.95));
   const shirt = shirtSize(size);
-  const nameSize = uniformNameSize(side, W, Math.round(size * 0.46), Math.round(size * 0.3));
-  const nodes: VNode[] = [];
-  side.rows.forEach((row, i) => {
-    const y = bottom - i * step;
-    const slot = Math.min(260, (2 * W) / (row.length + 1));
-    row.forEach((p, j) => {
-      const x = (W * (j + 1)) / (row.length + 1);
-      nodes.push(
-        h(
-          'div',
-          { position: 'absolute', left: x - slot / 2, top: y - shirt.height / 2, width: slot, flexDirection: 'column', alignItems: 'center', gap: 5 },
-          jersey(side.kit, p.jersey, size),
-          line(p.name, {
-            maxWidth: slot,
-            padding: `2px ${LABEL_PADDING / 2}px`,
-            borderRadius: 7,
-            backgroundColor: surface.strip,
-            fontFamily: fonts.display,
-            fontWeight: 700,
-            fontSize: nameSize,
-            color: palette.paper,
-          }),
-        ),
-      );
+  const maxName = Math.round(size * 0.42);
+  const labelHeight = Math.round(maxName * 1.25) + 6;
+  // En líneas de 4 o 5, los de las bandas van más adelantados, como en las pizarras: se ve natural y
+  // además separa en altura las etiquetas de jugadores vecinos.
+  const maxLift = Math.max(0, step - shirt.height - labelHeight - 10);
+  const spots: Spot[] = [];
+  rows.forEach((row, i) => {
+    const n = row.length;
+    row.forEach((player, j) => {
+      const edge = Math.min(j, n - 1 - j);
+      const share = n >= 4 ? (edge === 0 ? 0.34 : n >= 5 && edge === 1 ? 0.15 : 0) : 0;
+      spots.push({ player, x: (W * (j + 1)) / (n + 1), y: bottom - i * step - Math.min(maxLift, share * step), keeper: i === 0, row: i });
     });
   });
-  return nodes;
+
+  const nameSize = uniformNameSize(spots, W, maxName, Math.max(14, Math.round(size * 0.28)), labelHeight);
+  const keeperKit = goalkeeperKit(side.kit);
+  return spots.map((s) => {
+    const room = labelRoom(s, spots, W, labelHeight);
+    return h(
+      'div',
+      { position: 'absolute', left: s.x - room / 2, top: s.y - shirt.height / 2, width: room, flexDirection: 'column', alignItems: 'center', gap: 5 },
+      jersey(s.keeper ? keeperKit : side.kit, s.player.jersey, size),
+      namePill(s.player.name, nameSize, room),
+    );
+  });
 }
 
-const LABEL_PADDING = 18;
-const LABEL_GAP = 10;
+/** Vecinos de la misma línea cuyas etiquetas quedan a la misma altura (podrían pisarse). */
+function sameHeightNeighbours(s: Spot, spots: Spot[], labelHeight: number): Spot[] {
+  return spots.filter((o) => o !== s && o.row === s.row && Math.abs(o.y - s.y) < labelHeight + 6);
+}
+
+/** Ancho máximo de la etiqueta: hasta la mitad del camino al vecino más cercano y sin salirse de la cancha. */
+function labelRoom(s: Spot, spots: Spot[], W: number, labelHeight: number): number {
+  let room = 2 * (Math.min(s.x, W - s.x) - 6);
+  for (const o of sameHeightNeighbours(s, spots, labelHeight)) room = Math.min(room, 2 * Math.abs(o.x - s.x) - LABEL_GAP);
+  return Math.max(60, Math.floor(Math.min(room, 260)));
+}
 
 /**
  * Un solo tamaño de apellido para todo el equipo (tamaños dispares se ven desprolijos): el mayor
- * con el que ninguna etiqueta pisa a su vecina de fila ni se sale de la cancha.
+ * con el que ninguna etiqueta pisa a su vecina ni se sale de la cancha.
  */
-function uniformNameSize(side: LineupSide, W: number, max: number, min: number): number {
+function uniformNameSize(spots: Spot[], W: number, max: number, min: number, labelHeight: number): number {
   const perPoint = (name: string) => estimateWidth(name, 1, 'display');
   let size = max;
-  for (const row of side.rows) {
-    const spacing = W / (row.length + 1);
-    for (let j = 0; j + 1 < row.length; j++) {
-      const chars = (perPoint(row[j]!.name) + perPoint(row[j + 1]!.name)) / 2;
-      size = Math.min(size, (spacing - LABEL_PADDING - LABEL_GAP) / chars);
-    }
-    for (const p of [row[0], row[row.length - 1]]) {
-      if (p) size = Math.min(size, (2 * (spacing - LABEL_GAP) - LABEL_PADDING) / perPoint(p.name));
+  for (const s of spots) {
+    size = Math.min(size, (2 * (Math.min(s.x, W - s.x) - 6) - LABEL_PADDING) / perPoint(s.player.name));
+    for (const o of sameHeightNeighbours(s, spots, labelHeight)) {
+      if (o.x <= s.x) continue;
+      const chars = (perPoint(s.player.name) + perPoint(o.player.name)) / 2;
+      size = Math.min(size, (o.x - s.x - LABEL_PADDING - LABEL_GAP) / chars);
     }
   }
   return Math.max(min, Math.floor(size));
 }
+
+function namePill(name: string, size: number, maxWidth: number): VNode {
+  return line(name, {
+    maxWidth,
+    padding: `3px ${LABEL_PADDING / 2}px`,
+    borderRadius: 6,
+    backgroundColor: PILL,
+    border: PILL_BORDER,
+    fontFamily: fonts.display,
+    fontWeight: 700,
+    fontSize: size,
+    color: palette.paper,
+  });
+}
+
+/**
+ * El arquero siempre viste distinto que sus compañeros. La fuente no informa su camiseta, así que
+ * se dibuja en un neutro que contraste con la del equipo (claro si el equipo viste oscuro y al revés).
+ */
+function goalkeeperKit(kit: LineupKit): LineupKit {
+  const fill = luminance(kit.fill) > 0.45 ? '#2b313b' : '#e9edf2';
+  const number = readableOn(fill);
+  return { fill, number, trim: number };
+}
+
+function formationPill(formation: string | null, width: number, height: number): VNode {
+  return h(
+    'div',
+    { width, height, justifyContent: 'center', flexShrink: 0 },
+    h(
+      'div',
+      { height, alignItems: 'center', gap: 14, padding: '0 26px', backgroundColor: PILL, border: PILL_BORDER, borderRadius: 10 },
+      line('FORMACIÓN', { fontFamily: fonts.display, fontWeight: 700, fontSize: Math.round(height * 0.36), letterSpacing: 2, color: palette.muted }),
+      line(formation ?? 'Sin dato', { fontFamily: fonts.display, fontWeight: 800, fontSize: Math.round(height * 0.6), letterSpacing: 1, color: palette.accent }),
+    ),
+  );
+}
+
+// ── Panel lateral: escudo, suplentes y DT ─────────────────────────────────
+
+function sidePanel(side: LineupSide, rival: LineupSide, W: number, H: number, compact: boolean): VNode {
+  const pad = compact ? 16 : 22;
+  const inner = W - 2 * pad;
+  const gap = compact ? 12 : 16;
+  const crest = compact ? 92 : 128;
+  const name = side.team.shortName.toUpperCase();
+  const nameSize = fitSize(name, inner, compact ? 32 : 40, 22, 'display');
+  const rivalSize = compact ? 22 : 26;
+  const headHeight = crest + 8 + Math.round(nameSize * 1.05) + 8 + rivalSize + 4;
+  const labelHeight = compact ? 34 : 40;
+  const coachHeight = side.coach ? labelHeight + 8 + labelHeight : 0;
+  const listHeight = H - 2 * pad - headHeight - labelHeight - (side.coach ? coachHeight + gap : 0) - 2 * gap;
+
+  const head = h(
+    'div',
+    { flexDirection: 'column', alignItems: 'center', width: inner, flexShrink: 0 },
+    teamMark(side.team, crest),
+    line(name, { fontFamily: fonts.display, fontWeight: 800, fontSize: nameSize, lineHeight: 1.05, color: palette.paper, marginTop: 8, maxWidth: inner }),
+    h(
+      'div',
+      { alignItems: 'center', gap: 8, marginTop: 8, height: rivalSize + 4 },
+      line('VS', { fontFamily: fonts.display, fontWeight: 700, fontSize: Math.round(rivalSize * 0.8), letterSpacing: 2, color: palette.muted }),
+      teamMark(rival.team, rivalSize),
+      line(rival.team.shortName, { fontFamily: fonts.display, fontWeight: 700, fontSize: Math.round(rivalSize * 0.85), color: palette.muted, maxWidth: inner - rivalSize - 60 }),
+    ),
+  );
+
+  return h(
+    'div',
+    {
+      width: W,
+      height: H,
+      flexDirection: 'column',
+      alignItems: 'center',
+      gap,
+      padding: `${pad}px`,
+      borderRadius: 10,
+      // Degradé verde azulado → azul, en la línea de las pizarras de alineación.
+      backgroundImage: 'linear-gradient(180deg, rgba(16, 72, 76, 0.94) 0%, rgba(14, 40, 96, 0.94) 100%)',
+      border: PILL_BORDER,
+    },
+    head,
+    tag('Suplentes', labelHeight),
+    benchList(side, inner, listHeight, compact),
+    side.coach
+      ? h('div', { flexDirection: 'column', alignItems: 'center', gap: 8, flexShrink: 0 }, tag('DT', labelHeight), namePill(side.coach, Math.round(labelHeight * 0.55), inner))
+      : null,
+  );
+}
+
+function tag(text: string, height: number): VNode {
+  return h(
+    'div',
+    { height, alignItems: 'center', padding: '0 18px', borderRadius: 8, backgroundColor: palette.accent, color: palette.onAccent, flexShrink: 0 },
+    line(text.toUpperCase(), { fontFamily: fonts.display, fontWeight: 800, fontSize: Math.round(height * 0.58), letterSpacing: 2 }),
+  );
+}
+
+/** Suplentes con su camiseta y dorsal; si son muchos, se achican hasta entrar. */
+function benchList(side: LineupSide, width: number, height: number, compact: boolean): VNode {
+  const n = Math.max(1, side.bench.length);
+  const rowHeight = Math.max(28, Math.min(compact ? 48 : 58, Math.floor(height / n)));
+  const size = Math.min(compact ? 34 : 42, Math.floor((rowHeight - 4) / 1.25));
+  const shirtWidth = shirtSize(size).width;
+  const fontSize = Math.min(compact ? 20 : 24, Math.round(rowHeight * 0.44));
+  const fits = Math.max(1, Math.floor(height / rowHeight));
+  const shown = side.bench.length > fits ? side.bench.slice(0, fits - 1) : side.bench;
+  const hidden = side.bench.length - shown.length;
+  return h(
+    'div',
+    { flexDirection: 'column', width, height, justifyContent: 'center', flexShrink: 0, overflow: 'hidden' },
+    shown.map((p) =>
+      h('div', { alignItems: 'center', gap: 10, height: rowHeight, paddingLeft: 4 }, jersey(side.kit, p.jersey, size), namePill(p.name, fontSize, width - shirtWidth - 20)),
+    ),
+    hidden > 0 ? line(`+${hidden} más`, { height: rowHeight, alignItems: 'center', paddingLeft: shirtWidth + 14, fontSize, color: palette.muted }) : null,
+    side.bench.length === 0 ? line('Sin suplentes informados', { fontSize, color: palette.muted, alignSelf: 'center' }) : null,
+  );
+}
+
+// ── Camiseta ──────────────────────────────────────────────────────────────
 
 // Silueta de camiseta (cuello redondo y mangas cortas) en una caja de 100 × 100.
 const SHIRT_PATH = 'M34 8 L8 24 L17 42 L26 36 L26 94 L74 94 L74 36 L83 42 L92 24 L66 8 Q50 22 34 8 Z';
@@ -179,8 +337,8 @@ function shirtSize(size: number): { width: number; height: number } {
 /** Camiseta con los colores del partido; el dorsal va encima con la tipografía de la marca. */
 function jersey(kit: LineupKit, number: string | null, size: number): VNode {
   const { width, height } = shirtSize(size);
-  // Una camiseta clara (blanca, celeste) se perdería sobre el césped con borde blanco.
-  const outline = luminance(kit.fill) > 0.6 ? palette.muted : '#ffffff';
+  // Una camiseta clara se perdería sobre el césped con borde blanco: lleva borde oscuro.
+  const outline = luminance(kit.fill) > 0.6 ? '#1c2633' : '#ffffff';
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="${width}" height="${height}" preserveAspectRatio="none">` +
     `<path d="${SHIRT_PATH}" fill="${kit.fill}" stroke="${outline}" stroke-width="4" stroke-linejoin="round"/>` +
@@ -195,21 +353,5 @@ function jersey(kit: LineupKit, number: string | null, size: number): VNode {
       { position: 'absolute', left: 0, top: Math.round(height * 0.31), width, justifyContent: 'center', fontFamily: fonts.display, fontWeight: 800, fontSize: Math.round(size * 0.52), lineHeight: 1, color: kit.number },
       number ?? '',
     ),
-  );
-}
-
-/** Suplentes en texto corrido; el tamaño baja hasta que la lista entra en el espacio. */
-function bench(side: LineupSide, width: number, height: number, compact: boolean): VNode {
-  // Espacios duros dentro de cada nombre para que "De La Cruz" no se parta entre dos líneas.
-  const names = side.bench.map((p) => (p.jersey ? `${p.jersey} ${p.name}` : p.name).replaceAll(' ', '\u00a0')).join(' · ');
-  const labelSize = type.micro;
-  const room = height - labelSize - 28;
-  let size = compact ? 20 : 24;
-  while (size > 14 && Math.ceil(estimateWidth(names, size, 'text') / (width * 0.95)) * size * 1.3 > room) size--;
-  return h(
-    'div',
-    { width, height, flexDirection: 'column', gap: 6, flexShrink: 0, overflow: 'hidden', padding: '10px 16px', backgroundColor: surface.bar },
-    line('SUPLENTES', { fontFamily: fonts.display, fontWeight: 600, fontSize: labelSize, letterSpacing: 2, color: palette.accent }),
-    h('div', { width: width - 32, fontSize: size, lineHeight: 1.3, color: palette.paper }, names),
   );
 }

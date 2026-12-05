@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { headToHeadView, lineupsView } from '../../src/content/views.ts';
+import { createViewContext, headToHeadView, lineupsView } from '../../src/content/views.ts';
+import { DEFAULT_TABLE_RULES } from '../../src/core/config.ts';
 import { formats } from '../../src/design/tokens.ts';
 import { slidesFor } from '../../src/render/index.ts';
 import { teamEventStats } from '../../src/stats/team.ts';
@@ -88,5 +89,17 @@ describe('alineaciones confirmadas', () => {
     // Sin datos del partido, los colores del club.
     const plain = lineupsView(ctxFor(season([m], { lineups: new Map([[33, [lineup(A.id), lineup(B.id)]]]) })), m);
     assert.equal(plain.home.kit.fill, A.color);
+  });
+
+  it('muestra el DT solo si está cargado en la configuración', () => {
+    const m = match(A, B, null, '2026-08-01T20:00:00Z', { id: 34 });
+    const data = season([m], { lineups: new Map([[34, [lineup(A.id), lineup(B.id)]]]) });
+    const ctx = createViewContext(data, DEFAULT_TABLE_RULES, new Map(), 'America/Guayaquil', new Map([[A.abbr.toUpperCase(), 'DT de prueba']]));
+    const view = lineupsView(ctx, m);
+    assert.equal(view.home.coach, 'DT de prueba');
+    assert.equal(view.away.coach, undefined);
+    const [first, second] = slidesFor(view, formats.vertical, brand).map((s) => JSON.stringify(s));
+    assert.ok(first!.includes('DT de prueba') && first!.includes('SUPLENTES'));
+    assert.ok(!second!.includes('DT de prueba'));
   });
 });

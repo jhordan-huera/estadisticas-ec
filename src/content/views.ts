@@ -22,12 +22,25 @@ export interface ViewContext {
   visuals: Map<number, TeamVisual>;
   rules: TableRules;
   timeZone: string;
+  /** DT de cada equipo (por id), si está cargado en la configuración. */
+  coaches: Map<number, string>;
 }
 
-export function createViewContext(data: SeasonData, rules: TableRules, logos: Map<string, LogoSet> = new Map(), timeZone = DEFAULT_TIME_ZONE): ViewContext {
+export function createViewContext(
+  data: SeasonData,
+  rules: TableRules,
+  logos: Map<string, LogoSet> = new Map(),
+  timeZone = DEFAULT_TIME_ZONE,
+  coachesByAbbr: Map<string, string> = new Map(),
+): ViewContext {
   const visuals = new Map<number, TeamVisual>();
-  for (const t of data.teams.values()) visuals.set(t.id, visualFor(t, logos.get(t.abbr.toUpperCase())));
-  return { data, visuals, rules, timeZone };
+  const coaches = new Map<number, string>();
+  for (const t of data.teams.values()) {
+    visuals.set(t.id, visualFor(t, logos.get(t.abbr.toUpperCase())));
+    const coach = coachesByAbbr.get(t.abbr.toUpperCase());
+    if (coach) coaches.set(t.id, coach);
+  }
+  return { data, visuals, rules, timeZone, coaches };
 }
 
 export function competitionLabel(ctx: ViewContext): string {
@@ -505,6 +518,8 @@ export interface LineupSide {
   /** Titulares por filas: arquero primero; cada fila de banda izquierda a derecha del equipo. */
   rows: StatLineupPlayer[][];
   bench: StatLineupPlayer[];
+  /** Director técnico, si está cargado a mano (ninguna fuente lo informa). */
+  coach?: string;
 }
 
 export interface LineupsView {
@@ -530,6 +545,7 @@ export function lineupsView(ctx: ViewContext, match: StatMatch, day?: Matchday):
       kit: kitFor(ctx.visuals.get(teamId)!, l),
       rows: lineupRows(l.formation, l.players.filter((p) => p.starter)),
       bench: l.players.filter((p) => !p.starter),
+      coach: ctx.coaches.get(teamId),
     };
   };
   const local = toLocal(match.kickoffUtc, ctx.timeZone);

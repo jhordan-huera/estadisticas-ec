@@ -123,6 +123,13 @@ export interface TeamOverride {
   verificar?: boolean;
 }
 
+/** DT de cada equipo por abreviatura (solo los que están cargados a mano en equipos.json). */
+export function coachesByAbbr(overrides: Record<string, TeamOverride>): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const o of Object.values(overrides)) if (o.abrev && o.dt?.trim()) map.set(o.abrev.toUpperCase(), o.dt.trim());
+  return map;
+}
+
 export interface EnvConfig {
   dbPath: string;
   cacheDbPath: string;
